@@ -4158,18 +4158,25 @@
 
     document.getElementById("btn-play-again").addEventListener("click", () => {
       document.getElementById("modal-gameover").classList.remove("open");
-      if (state.matchFinished) {
+      const resetMatch = state.matchFinished;
+      if (resetMatch) {
         rackBalls(true);
       } else {
         state.rackNumber += 1;
         state.nextBreaker = state.nextBreaker === 1 ? 2 : 1;
         rackBalls(false);
       }
+      if (isOnlineMatch() && !online.applyingRemote) {
+        wsSend({ type: "rack_reset", resetMatch, nextBreaker: state.nextBreaker, rackNumber: state.rackNumber, snapshot: buildSyncSnapshot() });
+      }
     });
 
     document.getElementById("btn-new-match").addEventListener("click", () => {
       document.getElementById("modal-gameover").classList.remove("open");
       rackBalls(true);
+      if (isOnlineMatch() && !online.applyingRemote) {
+        wsSend({ type: "rack_reset", resetMatch: true, nextBreaker: state.nextBreaker, rackNumber: state.rackNumber, snapshot: buildSyncSnapshot() });
+      }
     });
 
     // Settings Modal
@@ -4276,11 +4283,13 @@
       const params = new URLSearchParams(window.location.search);
       const fromParam = params.get("ws") || "";
       if (fromParam) return fromParam;
-      if (saved) return saved;
+      // Same-origin first: a stale saved address must not hijack the
+      // connection when the page itself is served by the game server.
       if (window.location.protocol === "http:" || window.location.protocol === "https:") {
         const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
         return `${proto}//${window.location.host}`;
       }
+      if (saved) return saved;
       return "";
     }
 
