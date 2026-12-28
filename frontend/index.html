@@ -4414,7 +4414,8 @@
             wsSend({ type: "state_sync", snapshot: buildSyncSnapshot() });
           }
           updateOnlineUI(`已进入房间 ${online.roomCode}`, "ok");
-          showToast(msg.seat === "spectator" ? `已进入房间 ${online.roomCode} 观战` : `已入座房间 ${online.roomCode}（玩家 ${msg.seat}）`);
+          document.getElementById("modal-online").classList.remove("open");
+          showToast(msg.seat === "spectator" ? `已进入房间 ${online.roomCode} 观战` : `已入座房间 ${online.roomCode}（玩家 ${msg.seat}），${msg.seat === state.currentPlayer ? "轮到你开球" : "等待对手开球"}`);
           updateHUD();
         } else if (msg.type === "room_update") {
           online.roomSummary = msg.room;
