@@ -2752,19 +2752,21 @@
         const nx = (primary.hitBall.x - primary.endX) / rSum;
         const ny = (primary.hitBall.y - primary.endY) / rSum;
 
-        // Predict object ball trajectory until pocket, rail, or another ball
+        // Object-ball guide length follows the cut angle like real online pool:
+        // straight shot = longest, thinner cut = shorter. It never stretches
+        // to the pocket and never signals a guaranteed pot.
         const objRay = raycastFromPoint(primary.hitBall.x, primary.hitBall.y, nx, ny, [0, primary.hitBall.id]);
-        const maxObjLen = state.guideMode === "pro" ? Math.min(objRay.dist, 420) : Math.min(objRay.dist, 120);
+        const cosCut = Math.max(0, Math.min(1, dx * nx + dy * ny));
+        const baseLen = state.guideMode === "pro" ? 300 : 170;
+        const angleLen = 26 + (baseLen - 26) * Math.pow(cosCut, 1.35);
+        const maxObjLen = Math.min(objRay.dist, angleLen);
         objPred = {
           sx: primary.hitBall.x,
           sy: primary.hitBall.y,
-          ex: objRay.hitPocket ? objRay.hitPocket.x : (primary.hitBall.x + nx * maxObjLen),
-          ey: objRay.hitPocket ? objRay.hitPocket.y : (primary.hitBall.y + ny * maxObjLen),
-          willPot: !!objRay.hitPocket
+          ex: primary.hitBall.x + nx * maxObjLen,
+          ey: primary.hitBall.y + ny * maxObjLen,
+          willPot: false
         };
-        if (objRay.hitPocket && state.guideMode === "pro") {
-          highlightedPocket = objRay.hitPocket;
-        }
 
         // Cue ball separation tangent line (+ subtle follow/draw bias visualization)
         const dot = dx * nx + dy * ny;
@@ -3413,19 +3415,15 @@
           ctx.stroke();
         }
 
-        // Object ball predicted path (Emerald if pottable, Clean translucent white otherwise)
+        // Object ball predicted path: always plain translucent white,
+        // length set by cut angle only (no green "will pot" signal).
         if (ray.objPred) {
           ctx.beginPath();
           ctx.moveTo(ray.objPred.sx, ray.objPred.sy);
           ctx.lineTo(ray.objPred.ex, ray.objPred.ey);
-          ctx.strokeStyle = ray.objPred.willPot ? "#34d399" : "rgba(255, 255, 255, 0.76)";
-          ctx.lineWidth = ray.objPred.willPot ? 2.8 : 2.1;
-          if (ray.objPred.willPot) {
-            ctx.shadowColor = "#10b981";
-            ctx.shadowBlur = 8;
-          }
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.76)";
+          ctx.lineWidth = 2.1;
           ctx.stroke();
-          ctx.shadowBlur = 0;
 
           // Cue ball separation tangent line
           if (ray.cueDeflectDir && state.guideMode === "pro") {
